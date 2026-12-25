@@ -17,5 +17,5 @@ Ending the login matters as much as the number: otherwise the next call would jo
 ## Consequences
 
 - The limits belong to a page, not to a phone number. A new page starts counting again.
-- A later review found that code requests sent at the same moment can pass the limit of five, because it is checked after a request and not before. The risk was judged small: one needs the secret address of a page open on the user's own computer. It was fixed in beldostavki-mcp, not here.
+- A later review found that code requests sent at the same moment could pass the limit of five, because it was checked after a request and not before. Since 2026-12-25 each attempt is counted before the request, as in beldostavki-mcp.
 - Codes that are not 3 to 8 digits are refused by the page itself and do not count.
