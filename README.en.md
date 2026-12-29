@@ -55,6 +55,8 @@ When the cart is ready, open https://gippo-market.by/basket, sign in with the sa
 | `get_delivery_address` | active and saved addresses, store | needed |
 | `set_delivery_address` | makes one of the saved addresses active | needed |
 
+If an addition fails or the quantity differs, the server keeps items marked for removal. Check the cart before requesting removal separately.
+
 Only `update_cart`, `set_delivery_address` and `login` change anything. The others are marked as read-only.
 
 The tool descriptions and messages are in Russian. The agent can still talk to you in any language.
