@@ -298,9 +298,23 @@ export class Gippo {
     }
 
     let stopped: unknown;
-    for (const { id, quantity, step } of plan) {
+    // Never delete the original until the replacement is visible in the basket.
+    const wanted = changes.filter((c) => c.quantity > 0);
+    let checked = !wanted.length;
+    for (const { id, quantity, step } of plan.sort((a, b) => Number(!a.quantity) - Number(!b.quantity))) {
       try {
         if (quantity === 0) {
+          if (!checked) {
+            const { data } = await this.#basket(signal);
+            const edited = plan.some(({ id, quantity }) => !quantity &&
+              (quantityIn(data, id) !== quantityIn(before, id) || isSetAside(data, id) !== isSetAside(before, id)));
+            const missing = wanted.some((c) => reasons.has(c.id) || quantityIn(data, c.id) !== c.quantity || isSetAside(data, c.id));
+            if (edited || data.market?.id !== marketId || missing) {
+              for (const c of plan) if (!c.quantity) reasons.set(c.id, "Сохранён: замена не подтверждена или корзина изменилась.");
+              break;
+            }
+            checked = true;
+          }
           if (line(before, id)) await this.api.call("DELETE", `shop/basket/products/${id}`, { signal });
           if (isSetAside(before, id)) await this.api.call("DELETE", `shop/basket/unavailable-products/${id}`, { signal });
           continue;

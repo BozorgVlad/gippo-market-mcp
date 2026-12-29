@@ -158,8 +158,8 @@ test("an update sets final amounts, counts weighed goods in packs and leaves oth
     { id: "gone", quantity: 1 },
     { id: "nope", quantity: 1 },
   ]);
-  assert.deepEqual(state.cart, { card: 2, sale: 3, banana: 2.2, few: 5 });
-  assert.deepEqual(r.changes.map((c: any) => [c.id, c.status, c.inCart]), [["a", "ok", 0], ["banana", "ok", 2], ["few", "adjusted", 5], ["sale", "ok", 3], ["gone", "failed", 0], ["nope", "failed", 0]]);
+  assert.deepEqual(state.cart, { a: 1, card: 2, sale: 3, banana: 2.2, few: 5 });
+  assert.deepEqual(r.changes.map((c: any) => [c.id, c.status, c.inCart]), [["a", "failed", 1], ["banana", "ok", 2], ["few", "adjusted", 5], ["sale", "ok", 3], ["gone", "failed", 0], ["nope", "failed", 0]]);
   assert.match(r.changes[2].reason, /не больше 5/);
   assert.match(r.changes[4].reason, /нет в этом магазине/);
   assert.equal(seen.find((s) => s.request === "GET guest/shop/products/few")!.query.get("market_id"), "22");
@@ -276,4 +276,28 @@ test("choosing an address sends its id and store, as the site does, and hides pr
 test("a changed answer is reported, never shown as an empty cart", async () => {
   const { shop } = fakeSite({ intercept: (r) => (r === "GET shop/basket" ? json({ data: {} }) : undefined) });
   await assert.rejects(shop.cart(), /сайт изменился/);
+});
+
+test("a missing or partly added replacement keeps the old line", async () => {
+  for (const id of ["gone", "few"]) {
+    const site = fakeSite({ intercept: (r) => r === "POST shop/basket/products/few" ? json({}, 422) : undefined });
+    await site.shop.updateCart([{ id: "a", quantity: 0 }, { id, quantity: 3 }]);
+    assert.equal(site.state.cart.a, 1);
+  }
+});
+
+test("a successful swap checks the new line before deleting the original", async () => {
+  const site = fakeSite();
+  await site.shop.updateCart([{ id: "a", quantity: 0 }, { id: "few", quantity: 2 }]);
+  assert.deepEqual(site.state.cart, { few: 2 });
+  assert.equal(site.writes().at(-1), "DELETE shop/basket/products/a");
+});
+
+test("a swap preserves a concurrent edit to the original", async () => {
+  const site = fakeSite({ intercept: (r) => {
+    if (r === "POST shop/basket/products/few") site.state.cart.a = 4;
+    return undefined;
+  } });
+  await site.shop.updateCart([{ id: "a", quantity: 0 }, { id: "few", quantity: 2 }]);
+  assert.equal(site.state.cart.a, 4);
 });
